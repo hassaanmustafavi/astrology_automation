@@ -10,29 +10,35 @@ from config import LANGUAGES
 # Function to process the data based on preferred language
 def process_data(df):
     if LANGUAGES["ENGLISH"]:
-        print("Processing English Data...")
         english_data = df[df["Preferred Language"] == "English"]
-        process_english_data(english_data)  # Pass the English data to the English processing workflow
-    
+        if not english_data.empty:
+            print("Processing English Data...")
+            process_english_data(english_data)
+
     if LANGUAGES["TAMIL"]:
-        print("Processing Tamil Data...")
         tamil_data = df[df["Preferred Language"] == "Tamil"]
-        process_tamil_data(tamil_data)  # Pass the Tamil data to the Tamil processing workflow
-    
+        if not tamil_data.empty:
+            print("Processing Tamil Data...")
+            process_tamil_data(tamil_data)
+
     if LANGUAGES["HINDI"]:
-        print("Processing Hindi Data...")
         hindi_data = df[df["Preferred Language"] == "Hindi"]
-        process_hindi_data(hindi_data)  # Pass the Hindi data to the Hindi processing workflow
-    
+        if not hindi_data.empty:
+            print("Processing Hindi Data...")
+            process_hindi_data(hindi_data)
+
     if LANGUAGES["TELUGU"]:
-        print("Processing Telugu Data...")
         telugu_data = df[df["Preferred Language"] == "Telugu"]
-        process_telugu_data(telugu_data)  # Pass the Telugu data to the Telugu processing workflow
-    
+        if not telugu_data.empty:
+            print("Processing Telugu Data...")
+            process_telugu_data(telugu_data)
+
     if LANGUAGES["KANNADA"]:
-        print("Processing Kannada Data...")
         kannada_data = df[df["Preferred Language"] == "Kannada"]
-        process_kannada_data(kannada_data)  # Pass the Kannada data to the Kannada processing workflow
+        if not kannada_data.empty:
+            print("Processing Kannada Data...")
+            process_kannada_data(kannada_data)
+
 
 # Main function to execute the script
 def main():

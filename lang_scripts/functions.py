@@ -1,0 +1,381 @@
+import cv2
+import pyautogui
+import pyperclip
+import time
+import re
+import subprocess
+import pygetwindow as gw
+from typing import Dict
+import os
+import numpy as np
+import string
+import unicodedata
+
+
+def process_language_data(df, app_path: str, country_coordinates: tuple, state_coordinates: tuple, coord_dropdown_click: tuple):
+    """Main entry point for processing language data using shared workflow."""
+    launch_app(app_path)
+    focus_app_window()
+    for _, entry in df.iterrows():
+        entry_data = {
+            "Full Name": entry["Full Name"],
+            "Gender": entry["Gender"],
+            "Date of Birth": entry["Date of Birth"],
+            "Time of Birth": entry["Time of Birth"],
+            "Place of Birth": entry["Place of Birth"],
+            "Birth District": entry["Birth District"],
+            "Birth State": entry["Birth State"],
+            "Birth Country": entry["Birth Country"],
+            "Preferred Language": entry["Preferred Language"]
+        }
+
+        fill_data(entry_data, country_coordinates, state_coordinates, coord_dropdown_click)
+        print_function(entry_data)
+
+    pyautogui.hotkey('ctrl', 'e')
+
+def kill_app_if_running(exe_name: str):
+    """
+    Force-close the app if it's already running.
+    Windows-only. Safe if process is not running.
+    """
+    try:
+        subprocess.run(
+            ["taskkill", "/f", "/im", exe_name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False
+        )
+        print(f"Checked and terminated existing process: {exe_name}")
+    except Exception as e:
+        print(f"Failed to terminate {exe_name}: {e}")
+
+
+def launch_app(app_path: str):
+    """Launch the application using its own folder as working directory."""
+    app_dir = os.path.dirname(app_path)
+    exe_name = os.path.basename(app_path)
+
+    # 1) Force-close if already running
+    kill_app_if_running(exe_name)
+    time.sleep(7)  # small buffer to allow Windows to release handles
+
+    # 2) Launch fresh instance
+    subprocess.Popen([app_path], cwd=app_dir)
+
+    print(f"App launched from: {app_path}")
+    print(f"Working directory set to: {app_dir}")
+
+    # 3) Wait for UI to be ready
+    wait_for_app_load()
+
+
+
+def focus_app_window():
+    """Bring the application window to the front to make sure it's focused."""
+    app_window = gw.getWindowsWithTitle("Parashara's Light 9.0")
+
+    if app_window:
+        app_window[0].activate()
+        print("App window is now focused.")
+    else:
+        print("App window not found.")
+
+
+def wait_for_app_load():
+    print("Waiting for the app window to appear...")
+    time.sleep(10)
+    while True:
+        time.sleep(1)
+        if pyautogui.getWindowsWithTitle("Parashara's Light 9.0"):
+            print("App is loaded and ready.")
+            break
+
+
+def open_data_entry_form():
+    pyautogui.hotkey('ctrl', 'n')
+    print("Data entry form opened.")
+
+
+def fill_data(entry_data: Dict, country_coordinates: tuple, state_coordinates: tuple, coord_dropdown_click: tuple):
+    open_data_entry_form()
+    time.sleep(2)
+    print("Filling data...")
+
+    print(f"Entering Full Name: {entry_data['Full Name']}")
+    pyperclip.copy(entry_data["Full Name"])
+    pyautogui.hotkey('ctrl', 'v') 
+    pyautogui.press('tab')  
+
+    # Handle gender (if female, press right arrow)
+    print(f"Entering Gender: {entry_data['Gender']}")
+    if entry_data["Gender"].lower() == "female":
+        pyautogui.press('right') 
+        time.sleep(1)
+
+    # Handle Date of Birth
+    print(f"Entering Date of Birth: {entry_data['Date of Birth']}")
+    pyautogui.press('tab')
+    pyperclip.copy(entry_data["Date of Birth"])
+    pyautogui.hotkey('ctrl', 'v')
+    time.sleep(1.5)
+    pyautogui.press('tab') 
+
+    # Handle Time of Birth
+    print(f"Entering Time of Birth: {entry_data['Time of Birth']}")
+    pyperclip.copy(entry_data["Time of Birth"])
+    pyautogui.hotkey('ctrl', 'v')
+    time.sleep(1.5)
+    pyautogui.press('tab')
+
+    # Handle Country + State (coords are different per language install)
+    print(f"Selecting Birth Country: {entry_data['Birth Country']}")
+    scroll_to_select(entry_data["Birth Country"], country_coordinates)
+    time.sleep(1)
+
+    print(f"Selecting Birth State: {entry_data['Birth State']}")
+    scroll_to_select_state(entry_data["Birth State"], state_coordinates)
+    time.sleep(1)
+
+    # Handle City (paste city and select)
+    pyautogui.press('tab')  # Tab twice to city selection popup
+    print(f"Entering Place of Birth (City): {entry_data['Place of Birth']}")
+    pyperclip.copy(entry_data["Place of Birth"])
+    pyautogui.hotkey('ctrl', 'v')  # Paste city name
+    pyautogui.press('backspace')
+    pyautogui.press('tab')  # Select city
+    time.sleep(5)  # Wait for suggestions to load
+    pyautogui.press('enter')  # Select city
+    pyautogui.press('tab')  # Move to the next field
+
+    # Handle Coordinates dropdown click (coords are different per language install)
+    print(f"Selecting Coordinates for Roddens Rating")
+    pyautogui.click(x=coord_dropdown_click[0], y=coord_dropdown_click[1])  # Click on the dropdown
+    time.sleep(2)  # Wait for the dropdown to open
+    pyautogui.press('down')  # Select the first option
+    pyautogui.press('enter')  # Confirm the selection
+
+    # Final Submit (Enter to complete entry)
+    print("Submitting the entry.")
+    pyautogui.press('enter')  # Press Enter to submit
+
+    print(f"Data entry for {entry_data['Full Name']} completed.")
+
+
+def normalize(text: str) -> str:
+    """
+    Normalize text for reliable comparison:
+    - Unicode normalization (remove accents/diacritics)
+    - lowercase
+    - remove punctuation
+    - collapse spaces
+    """
+    if not text:
+        return ""
+
+    # Normalize Unicode (ā → a)
+    text = unicodedata.normalize("NFKD", text)
+    text = "".join(c for c in text if not unicodedata.combining(c))
+
+    # Lowercase
+    text = text.lower()
+
+    # Remove punctuation
+    text = text.translate(str.maketrans("", "", string.punctuation))
+
+    # Normalize spaces
+    text = re.sub(r"\s+", " ", text).strip()
+
+    return text
+
+
+def copy_current_entry() -> str:
+    """Copy the currently selected dropdown entry."""
+    pyautogui.hotkey("ctrl", "c")
+    time.sleep(0.15)
+    return pyperclip.paste()
+
+
+def scroll_to_select(target_value: str, dropdown_coordinates: tuple):
+    """Scroll a sorted dropdown list and select the target value."""
+
+    # Open dropdown
+    pyautogui.click(dropdown_coordinates)
+    time.sleep(1)
+
+    target_norm = normalize(target_value)
+    visited = set()
+
+    # Read starting position (e.g. India)
+    current = copy_current_entry()
+    current_norm = normalize(current)
+
+    # Decide scroll direction correctly
+    if target_norm == "usa":
+        go_up = True
+    else:
+        go_up = target_norm < current_norm
+
+    while True:
+        # Prevent infinite loops
+        if current_norm in visited:
+            break
+        visited.add(current_norm)
+
+        # Match found
+        if current_norm == target_norm:
+            pyautogui.press("enter")
+            return
+
+        # Hard stop conditions
+        if go_up and current_norm == "usa":
+            break
+        if not go_up and current_norm == "zimbabwe":
+            break
+
+        # Scroll
+        pyautogui.press("up" if go_up else "down")
+        time.sleep(0.15)
+
+        # Copy next entry
+        current = copy_current_entry()
+        current_norm = normalize(current)
+
+    # Target not found
+    pyautogui.press("esc")
+
+
+def scroll_to_select_state(target_value: str, dropdown_coordinates: tuple):
+    """
+    Scroll downward from the first entry of a state dropdown
+    and select the matching state if found.
+    """
+
+    # Open dropdown
+    pyautogui.click(dropdown_coordinates)
+    time.sleep(1)
+
+    target_norm = normalize(target_value)
+    visited = set()
+
+    # Copy first entry
+    current = copy_current_entry()
+    current_norm = normalize(current)
+
+    # Check first entry explicitly
+    if current_norm == target_norm:
+        pyautogui.press("enter")
+        return
+
+    visited.add(current_norm)
+
+    # Downward-only scan
+    while True:
+        pyautogui.press("down")
+        time.sleep(0.12)
+
+        current = copy_current_entry()
+        current_norm = normalize(current)
+
+        # Stop if list cycles / ends
+        if current_norm in visited:
+            break
+        visited.add(current_norm)
+
+        # Match found
+        if current_norm == target_norm:
+            pyautogui.press("enter")
+            return
+
+    # Target not found
+    pyautogui.press("esc")
+
+
+def print_function(entry_data: dict):
+    """Handle the printing process for the entry."""
+    # Step 1: Press F7 to start the process
+    pyautogui.press('f7')
+    print("Pressed F7.")
+    time.sleep(2)
+
+    # Step 2: Press Tab once
+    pyautogui.press('tab')
+    print("Pressed Tab once.")
+    time.sleep(1)
+
+    # Step 3: Press Down 21 times
+    for _ in range(21):
+        pyautogui.press('down')
+        time.sleep(0.1)
+    print("Pressed Down 21 times.")
+
+    # Step 4: Press Tab 8 times
+    for _ in range(8):
+        pyautogui.press('tab')
+        time.sleep(0.1)
+    print("Pressed Tab 8 times.")
+
+    # Step 5: Press Enter to confirm
+    time.sleep(1)
+    pyautogui.press('enter')
+    print("Pressed Enter.")
+
+    # Step 6: Wait for 3 seconds then press Enter again
+    time.sleep(3)
+    pyautogui.press('enter')
+    print("Pressed Enter again after 3 seconds.")
+
+    # Step 7: Wait for the first popup image to appear
+    popup_image_path_1 = 'lang_scripts/imgs/popup1.png'
+    wait_for_image_and_press_enter(popup_image_path_1)
+
+    # Step 8: Wait for the second popup image to appear
+    popup_image_path_2 = 'lang_scripts/imgs/popup2.png'
+    wait_for_image_and_press_enter(popup_image_path_2)
+
+    # Step 9: Check the app and popup window count
+    popup_image_path_3 = 'lang_scripts/imgs/popup3.png'
+    wait_for_image_and_press_enter(popup_image_path_3)
+
+    # Step 10: Press Ctrl + E, Right Arrow, then Enter
+    pyautogui.hotkey('ctrl', 'e')
+    print("Pressed Ctrl + E.")
+    pyautogui.press('right')
+    print("Pressed Right Arrow.")
+    pyautogui.press('enter')
+    print("Pressed Enter after Right Arrow.")
+
+    print(f"Processing for {entry_data['Full Name']} completed.")
+
+
+def wait_for_image_and_press_enter(image_name: str, timeout: int = 20*60, confidence: float = 0.8):
+    """Wait for the image to appear and press Enter once detected, using OpenCV for better matching."""
+
+    image_path = image_name
+    print(f"Looking for image at path: {image_path}")
+
+    if not os.path.exists(image_path):
+        print(f"Error: Image file {image_path} not found!")
+        return
+
+    target_image = cv2.imread(image_path)
+    start_time = time.time()
+
+    while time.time() - start_time < timeout:
+        screenshot = pyautogui.screenshot()
+        screenshot = np.array(screenshot)
+        screenshot = cv2.cvtColor(screenshot, cv2.COLOR_RGB2BGR)
+
+        result = cv2.matchTemplate(screenshot, target_image, cv2.TM_CCOEFF_NORMED)
+        min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(result)
+
+        if max_val >= confidence:
+            print(f"Popup image {image_name} found!")
+            time.sleep(3)
+            pyautogui.press('enter')
+            time.sleep(3)
+            return
+        else:
+            time.sleep(1)
+
+    print(f"Popup image {image_name} not found within timeout.")

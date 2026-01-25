@@ -23,8 +23,8 @@ CONFIG = {
 # Global config to control which language workflow to run
 LANGUAGES = {
     "ENGLISH": True,   # Set to True to process English workflow
-    "HINDI": False,    # Set to True to process Hindi workflow
-    "TAMIL": False,    # Set to True to process Tamil workflow
-    "TELUGU": False,   # Set to True to process Telugu workflow
-    "KANNADA": False,  # Set to True to process Kannada workflow
+    "HINDI": True,    # Set to True to process Hindi workflow
+    "TAMIL": True,    # Set to True to process Tamil workflow
+    "TELUGU": True,   # Set to True to process Telugu workflow
+    "KANNADA": True,  # Set to True to process Kannada workflow
 }
