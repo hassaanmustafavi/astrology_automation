@@ -32,6 +32,7 @@ def process_language_data(df, app_path: str, country_coordinates: tuple, state_c
         fill_data(entry_data, country_coordinates, state_coordinates, coord_dropdown_click)
         print_function(entry_data)
 
+
     pyautogui.hotkey('ctrl', 'e')
 
 def kill_app_if_running(exe_name: str):
@@ -203,12 +204,15 @@ def scroll_to_select(target_value: str, dropdown_coordinates: tuple):
     pyautogui.click(dropdown_coordinates)
     time.sleep(1)
 
-    target_norm = normalize(target_value)
+    target_norm = target_value
     visited = set()
-
+    if target_norm:
+        jump_key = "a" if target_norm.upper() == "USA" else target_norm[0].lower()
+        pyautogui.press(jump_key)
+        time.sleep(0.2)  # brief pause for the dropdown to reposition
     # Read starting position (e.g. India)
     current = copy_current_entry()
-    current_norm = normalize(current)
+    current_norm =current
 
     # Decide scroll direction correctly
     if target_norm == "usa":
@@ -235,11 +239,11 @@ def scroll_to_select(target_value: str, dropdown_coordinates: tuple):
 
         # Scroll
         pyautogui.press("up" if go_up else "down")
-        time.sleep(0.15)
+        time.sleep(0.1)
 
         # Copy next entry
         current = copy_current_entry()
-        current_norm = normalize(current)
+        current_norm = current
 
     # Target not found
     pyautogui.press("esc")
@@ -272,7 +276,7 @@ def scroll_to_select_state(target_value: str, dropdown_coordinates: tuple):
     # Downward-only scan
     while True:
         pyautogui.press("down")
-        time.sleep(0.12)
+        time.sleep(0.1)
 
         current = copy_current_entry()
         current_norm = normalize(current)
@@ -340,10 +344,12 @@ def print_function(entry_data: dict):
     # Step 10: Press Ctrl + E, Right Arrow, then Enter
     pyautogui.hotkey('ctrl', 'e')
     print("Pressed Ctrl + E.")
+    time.sleep(1)
     pyautogui.press('right')
     print("Pressed Right Arrow.")
     pyautogui.press('enter')
     print("Pressed Enter after Right Arrow.")
+    time.sleep(1)
 
     print(f"Processing for {entry_data['Full Name']} completed.")
 
