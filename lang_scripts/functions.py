@@ -11,6 +11,7 @@ import numpy as np
 import string
 import unicodedata
 
+FAILED_LOG_PATH = r"C:\Failed Entries.txt"
 
 def process_language_data(df, app_path: str, country_coordinates: tuple, state_coordinates: tuple, coord_dropdown_click: tuple):
     """Main entry point for processing language data using shared workflow."""
@@ -30,9 +31,7 @@ def process_language_data(df, app_path: str, country_coordinates: tuple, state_c
         }
 
         fill_data(entry_data, country_coordinates, state_coordinates, coord_dropdown_click)
-        print_function(entry_data)
-
-
+        print_function(entry_data, app_path)
     pyautogui.hotkey('ctrl', 'e')
 
 def kill_app_if_running(exe_name: str):
@@ -56,31 +55,96 @@ def launch_app(app_path: str):
     """Launch the application using its own folder as working directory."""
     app_dir = os.path.dirname(app_path)
     exe_name = os.path.basename(app_path)
+    title = "Parashara's Light 9.0"
 
-    # 1) Force-close if already running
+    # 1) Close ALL matching windows (not just one)
+    close_all_windows_by_title(title)
+    time.sleep(1)
+
+    # 2) Kill process if still running
     kill_app_if_running(exe_name)
-    time.sleep(7)  # small buffer to allow Windows to release handles
+    time.sleep(7)  # allow Windows to release handles
 
-    # 2) Launch fresh instance
+    # 3) Launch fresh instance
     subprocess.Popen([app_path], cwd=app_dir)
 
     print(f"App launched from: {app_path}")
     print(f"Working directory set to: {app_dir}")
 
-    # 3) Wait for UI to be ready
+    # 4) Wait for UI then force focus
     wait_for_app_load()
+    focus_app_window(title=title, timeout=30)
+
+def close_all_windows_by_title(title: str):
+    """Close all windows that match the title."""
+    try:
+        wins = gw.getWindowsWithTitle(title) or []
+        for w in wins:
+            try:
+                # Restore if minimized so close works
+                if w.isMinimized:
+                    w.restore()
+                    time.sleep(0.2)
+                w.close()
+                time.sleep(0.3)
+            except Exception as _:
+                pass
+        print(f"Closed {len(wins)} window(s) with title: {title}")
+    except Exception as e:
+        print(f"Failed closing windows by title: {e}")
 
 
+def focus_app_window(title: str = "Parashara's Light 9.0", timeout: int = 30) -> bool:
+    """
+    Force app window to foreground, restored (not minimized), visible on screen.
+    Returns True if focused, False if not found.
+    """
+    start = time.time()
 
-def focus_app_window():
-    """Bring the application window to the front to make sure it's focused."""
-    app_window = gw.getWindowsWithTitle("Parashara's Light 9.0")
+    while time.time() - start < timeout:
+        wins = gw.getWindowsWithTitle(title) or []
+        if not wins:
+            time.sleep(0.5)
+            continue
 
-    if app_window:
-        app_window[0].activate()
-        print("App window is now focused.")
-    else:
-        print("App window not found.")
+        # Prefer a non-minimized window, else pick the first
+        win = None
+        for w in wins:
+            if not getattr(w, "isMinimized", False):
+                win = w
+                break
+        if win is None:
+            win = wins[0]
+
+        try:
+            # Make sure it is not minimized
+            if win.isMinimized:
+                win.restore()
+                time.sleep(0.3)
+
+            # Some apps start "hidden/minimized to taskbar"
+            # restore() helps, then activate() brings front
+            win.activate()
+            time.sleep(0.3)
+
+            # Extra nudge: click inside the window to ensure focus
+            # (click near top-left inside window bounds)
+            x = win.left + win.width // 2
+            y = win.top + min(80, win.height // 2)
+            pyautogui.click(x, y)
+            time.sleep(0.2)
+
+            # Verify we actually have focus (best-effort)
+            print("App window focused and restored.")
+            return True
+
+        except Exception as e:
+            print(f"Focus attempt failed: {e}")
+            time.sleep(0.5)
+
+    print("App window not found / could not focus within timeout.")
+    return False
+
 
 
 def wait_for_app_load():
@@ -204,15 +268,15 @@ def scroll_to_select(target_value: str, dropdown_coordinates: tuple):
     pyautogui.click(dropdown_coordinates)
     time.sleep(1)
 
-    target_norm = target_value
+    target_norm = normalize(target_value)
     visited = set()
     if target_norm:
-        jump_key = "a" if target_norm.upper() == "USA" else target_norm[0].lower()
+        jump_key = "a" if target_norm == "usa" else target_norm[0]
         pyautogui.press(jump_key)
         time.sleep(0.2)  # brief pause for the dropdown to reposition
     # Read starting position (e.g. India)
     current = copy_current_entry()
-    current_norm =current
+    current_norm =normalize(current)
 
     # Decide scroll direction correctly
     if target_norm == "usa":
@@ -243,7 +307,7 @@ def scroll_to_select(target_value: str, dropdown_coordinates: tuple):
 
         # Copy next entry
         current = copy_current_entry()
-        current_norm = current
+        current_norm =normalize(current)
 
     # Target not found
     pyautogui.press("esc")
@@ -295,53 +359,62 @@ def scroll_to_select_state(target_value: str, dropdown_coordinates: tuple):
     pyautogui.press("esc")
 
 
-def print_function(entry_data: dict):
-    """Handle the printing process for the entry."""
-    # Step 1: Press F7 to start the process
+def print_function(entry_data: dict, app_path: str):
+    """Handle the printing process for the entry.
+    If any required popup image is not found, restart the app and abort this print attempt.
+    """
     pyautogui.press('f7')
     print("Pressed F7.")
     time.sleep(2)
 
-    # Step 2: Press Tab once
     pyautogui.press('tab')
     print("Pressed Tab once.")
     time.sleep(1)
 
-    # Step 3: Press Down 21 times
     for _ in range(21):
         pyautogui.press('down')
         time.sleep(0.1)
     print("Pressed Down 21 times.")
 
-    # Step 4: Press Tab 8 times
     for _ in range(8):
         pyautogui.press('tab')
         time.sleep(0.1)
     print("Pressed Tab 8 times.")
 
-    # Step 5: Press Enter to confirm
     time.sleep(1)
     pyautogui.press('enter')
     print("Pressed Enter.")
 
-    # Step 6: Wait for 3 seconds then press Enter again
     time.sleep(3)
     pyautogui.press('enter')
     print("Pressed Enter again after 3 seconds.")
 
-    # Step 7: Wait for the first popup image to appear
+    # --- popup checks (restart on any failure) ---
     popup_image_path_1 = 'lang_scripts/imgs/popup1.png'
-    wait_for_image_and_press_enter(popup_image_path_1)
+    if not wait_for_image_and_press_enter(popup_image_path_1):
+        print("Popup1 failed. Restarting app...")
+        log_failed_entry(entry_data, "popup1_not_found")
+        launch_app(app_path)
+        focus_app_window()
+        return
 
-    # Step 8: Wait for the second popup image to appear
     popup_image_path_2 = 'lang_scripts/imgs/popup2.png'
-    wait_for_image_and_press_enter(popup_image_path_2)
+    if not wait_for_image_and_press_enter(popup_image_path_2):
+        print("Popup2 failed. Restarting app...")
+        log_failed_entry(entry_data, "popup2_not_found")
+        launch_app(app_path)
+        focus_app_window()
+        return
 
-    # Step 9: Check the app and popup window count
     popup_image_path_3 = 'lang_scripts/imgs/popup3.png'
-    wait_for_image_and_press_enter(popup_image_path_3)
+    if not wait_for_image_and_press_enter(popup_image_path_3):
+        print("Popup3 failed. Restarting app...")
+        log_failed_entry(entry_data, "popup3_not_found")
+        launch_app(app_path)
+        focus_app_window()
+        return
 
-    # Step 10: Press Ctrl + E, Right Arrow, then Enter
+    # Continue only if all popups succeeded
     pyautogui.hotkey('ctrl', 'e')
     print("Pressed Ctrl + E.")
     time.sleep(1)
@@ -354,15 +427,18 @@ def print_function(entry_data: dict):
     print(f"Processing for {entry_data['Full Name']} completed.")
 
 
-def wait_for_image_and_press_enter(image_name: str, timeout: int = 20*60, confidence: float = 0.8):
-    """Wait for the image to appear and press Enter once detected, using OpenCV for better matching."""
+
+def wait_for_image_and_press_enter(image_name: str, timeout: int = 15*60, confidence: float = 0.8) -> bool:
+    """Wait for the image to appear and press Enter once detected, using OpenCV for better matching.
+    Returns True if found, False if not found or image missing.
+    """
 
     image_path = image_name
     print(f"Looking for image at path: {image_path}")
 
     if not os.path.exists(image_path):
         print(f"Error: Image file {image_path} not found!")
-        return
+        return False
 
     target_image = cv2.imread(image_path)
     start_time = time.time()
@@ -380,8 +456,34 @@ def wait_for_image_and_press_enter(image_name: str, timeout: int = 20*60, confid
             time.sleep(3)
             pyautogui.press('enter')
             time.sleep(3)
-            return
+            return True
         else:
             time.sleep(1)
 
     print(f"Popup image {image_name} not found within timeout.")
+    return False
+
+
+def log_failed_entry(entry_data: dict, reason: str):
+    """
+    Append failed entry info to a file.
+    One entry per line.
+    """
+    try:
+        line = (
+            f"{entry_data.get('Full Name','')} | "
+            f"{entry_data.get('Date of Birth','')} | "
+            f"{entry_data.get('Time of Birth','')} | "
+            f"{entry_data.get('Place of Birth','')} | "
+            f"{entry_data.get('Birth Country','')} | "
+            f"{entry_data.get('Birth State','')} | "
+            #f"REASON: {reason}\n"
+        )
+        with open(FAILED_LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception as e:
+        print(f"Failed to log entry: {e}")
+
+
+
+
