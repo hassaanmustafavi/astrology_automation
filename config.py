@@ -16,7 +16,8 @@ CONFIG = {
         "birth_district": "Birth District",
         "birth_state": "Birth State",
         "birth_country": "Birth Country",
-        "preferred_language": "Preferred Language"
+        "preferred_language": "Preferred Language",
+        "chart_style":"Chart Style"
     }
 }
 
