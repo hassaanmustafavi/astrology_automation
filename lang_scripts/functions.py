@@ -16,7 +16,6 @@ FAILED_LOG_PATH = r"C:\Failed Entries.txt"
 def process_language_data(df, app_path: str, country_coordinates: tuple, state_coordinates: tuple, coord_dropdown_click: tuple):
     """Main entry point for processing language data using shared workflow."""
     launch_app(app_path)
-    focus_app_window()
     for _, entry in df.iterrows():
         entry_data = {
             "Full Name": entry["Full Name"],
@@ -395,7 +394,6 @@ def print_function(entry_data: dict, app_path: str):
         print("Popup1 failed. Restarting app...")
         log_failed_entry(entry_data, "popup1_not_found")
         launch_app(app_path)
-        focus_app_window()
         return
 
     popup_image_path_2 = 'lang_scripts/imgs/popup2.png'
@@ -403,7 +401,6 @@ def print_function(entry_data: dict, app_path: str):
         print("Popup2 failed. Restarting app...")
         log_failed_entry(entry_data, "popup2_not_found")
         launch_app(app_path)
-        focus_app_window()
         return
 
     popup_image_path_3 = 'lang_scripts/imgs/popup3.png'
@@ -411,7 +408,6 @@ def print_function(entry_data: dict, app_path: str):
         print("Popup3 failed. Restarting app...")
         log_failed_entry(entry_data, "popup3_not_found")
         launch_app(app_path)
-        focus_app_window()
         return
 
     # Continue only if all popups succeeded
