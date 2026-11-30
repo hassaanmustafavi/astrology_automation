@@ -2,7 +2,7 @@
 
 # Configuration for Google Sheet and other settings
 CONFIG = {
-    "google_sheet_id": "1BmdzQUqbJYzsIo4dx2d25TPTklGKTXw6hYpMLCCCRYs",  # Google Sheet ID
+    "google_sheet_id": "SHEET_ID",  # Google Sheet ID
     "sheet_range": "Sheet1!A1:K1000",  # Range to fetch data from
     "columns": {
         "full_name": "Full Name",
